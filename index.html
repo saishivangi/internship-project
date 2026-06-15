@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diabetes Prediction | Random Forest AI</title>
+    <style>
+        :root {
+            --primary: #0d6efd;
+            --primary-light: #eff5ff;
+            --danger: #dc3545;
+            --success: #198754;
+            --warning: #ffc107;
+            --bg: #f8f9fa;
+            --card-bg: #ffffff;
+            --text: #333333;
+            --muted: #6c757d;
+        }
+        * { box-sizing: border-box; font-family: 'Poppins', 'Segoe UI', sans-serif; }
+        body { background-color: var(--bg); margin: 0; padding: 30px 20px; color: var(--text); }
+        
+        .container { max-width: 1000px; margin: auto; }
+        h1 { text-align: center; color: var(--primary); font-size: 2.8em; margin-bottom: 5px; letter-spacing: -1px; }
+        p.subtitle { text-align: center; color: var(--muted); margin-bottom: 40px; font-size: 1.1em; }
+        
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 25px;
+        }
+        
+        .slider-card {
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            border-left: 5px solid var(--primary);
+            transition: all 0.3s ease;
+        }
+        .slider-card:hover { transform: translateY(-5px); box-shadow: 0 15px 30px rgba(0,0,0,0.1); }
+        
+        .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px; }
+        .label-title { font-weight: 600; font-size: 1.1em; color: var(--text); }
+        .label-range { font-size: 0.85em; color: var(--muted); background: var(--primary-light); padding: 4px 10px; border-radius: 20px; font-weight: 500;}
+        
+        .slider-value-display { text-align: center; font-size: 2.2em; font-weight: 700; color: var(--primary); margin-bottom: 10px; }
+        
+        input[type="range"] {
+            width: 100%; height: 8px; -webkit-appearance: none; appearance: none;
+            background: #e9ecef; border-radius: 5px; outline: none; margin-top: 10px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none; width: 24px; height: 24px;
+            background: var(--primary); cursor: pointer; border-radius: 50%; border: 4px solid white;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+
+        .btn-container { text-align: center; margin: 50px 0 30px; display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
+        .predict-btn {
+            background: linear-gradient(135deg, var(--primary), #0043a8); 
+            color: white; border: none; padding: 18px 60px;
+            font-size: 1.3em; font-weight: 600; border-radius: 50px; cursor: pointer;
+            box-shadow: 0 8px 20px rgba(13, 110, 253, 0.3); transition: all 0.3s;
+        }
+        .predict-btn:hover { transform: scale(1.05); }
+        
+        .graph-btn {
+            background: linear-gradient(135deg, #6c757d, #495057); 
+            color: white; border: none; padding: 18px 40px;
+            font-size: 1.3em; font-weight: 600; border-radius: 50px; cursor: pointer;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.2); transition: all 0.3s;
+        }
+        .graph-btn:hover { transform: scale(1.05); }
+
+        .result-box {
+            display: none; text-align: center; background: white; padding: 50px;
+            border-radius: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            animation: slideIn 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+            border-top: 6px solid var(--primary);
+        }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .result-icon { font-size: 4em; margin-bottom: 10px; }
+        .result-title { font-size: 1.8em; font-weight: 700; color: var(--text); margin-bottom: 5px; }
+        .result-subtitle { color: var(--muted); margin-bottom: 25px; }
+        
+        .probability-bar-container { background: #e9ecef; border-radius: 10px; height: 30px; width: 100%; margin-bottom: 20px; overflow: hidden; position: relative;}
+        .probability-bar { height: 100%; border-radius: 10px; transition: width 1s ease; display: flex; align-items: center; justify-content: flex-end; padding-right: 10px; color: white; font-weight: bold;}
+        
+        .risk-badge { padding: 10px 30px; border-radius: 30px; color: white; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; font-size: 1.1em; display: inline-block; margin-top: 10px;}
+        .risk-high { background: var(--danger); }
+        .risk-moderate { background: var(--warning); color: #333 !important; }
+        .risk-low { background: var(--success); }
+
+        /* --- Modal Styles for Graphs --- */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center;
+        }
+        .modal-content {
+            background: white; padding: 30px; border-radius: 20px; max-width: 1200px; width: 95%;
+            max-height: 90vh; overflow-y: auto; position: relative;
+            animation: slideIn 0.4s ease;
+        }
+        .close-btn {
+            position: absolute; top: 15px; right: 25px; font-size: 2em; font-weight: bold;
+            color: var(--muted); cursor: pointer; border: none; background: none;
+        }
+        .close-btn:hover { color: var(--danger); }
+        .plots-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px; margin-top: 20px;
+        }
+        .plot-card {
+            background: #f8f9fa; padding: 15px; border-radius: 12px; text-align: center;
+            border: 1px solid #e9ecef;
+        }
+        .plot-card h3 { margin-top: 0; color: var(--primary); }
+        .plot-card img { max-width: 100%; border-radius: 8px; }
+
+        @media (max-width: 800px) {
+            .form-grid, .plots-grid { grid-template-columns: 1fr; }
+            h1 { font-size: 2em; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🩺 Diabetes Risk Assessment</h1>
+    <p class="subtitle">Machine Learning powered by Random Forest Classifier • Adjust patient parameters below</p>
+
+    <form id="predictionForm" class="form-grid">
+        <div class="slider-card">
+            <div class="card-header">
+                <span class="label-title">Pregnancies</span>
+                <span class="label-range">Range: 0 - 17</span>
+            </div>
+            <div class="slider-value-display" id="num_preg_val">3</div>
+            <input type="range" id="num_preg" name="num_preg" min="0" max="17" value="3" step="1">
+        </div>
+
+        <div class="slider-card">
+            <div class="card-header">
+                <span class="label-title">Glucose Concentration</span>
+                <span class="label-range">Range: 0 - 199 mg/dL</span>
+            </div>
+            <div class="slider-value-display" id="glucose_conc_val">100</div>
+            <input type="range" id="glucose_conc" name="glucose_conc" min="0" max="199" value="100" step="1">
+        </div>
+
+        <div class="slider-card">
+            <div class="card-header">
+                <span class="label-title">Diastolic Blood Pressure</span>
+                <span class="label-range">Range: 0 - 122 mm Hg</span>
+            </div>
+            <div class="slider-value-display" id="diastolic_bp_val">70</div>
+            <input type="range" id="diastolic_bp" name="diastolic_bp" min="0" max="122" value="70" step="1">
+        </div>
+
+        <div class="slider-card">
+            <div class="card-header">
+                <span class="label-title">Skin Thickness</span>
+                <span class="label-range">Range: 0 - 99 mm</span>
+            </div>
+            <div class="slider-value-display" id="thickness_val">20</div>
+            <input type="range" id="thickness" name="thickness" min="0" max="99" value="20" step="1">
+        </div>
+
+        <div class="slider-card">
+            <div class="card-header">
+                <span class="label-title">2-Hour Serum Insulin</span>
+                <span class="label-range">Range: 0 - 846 mu U/ml</span>
+            </div>
+            <div class="slider-value-display" id="insulin_val">80</div>
+            <input type="range" id="insulin" name="insulin" min="0" max="846" value="80" step="1">
+        </div>
+
+        <div class="slider-card">
+            <div class="card-header">
+                <span class="label-title">Body Mass Index (BMI)</span>
+                <span class="label-range">Range: 0.0 - 67.1</span>
+            </div>
+            <div class="slider-value-display" id="bmi_val">25.0</div>
+            <input type="range" id="bmi" name="bmi" min="0" max="67.1" value="25.0" step="0.1">
+        </div>
+
+        <div class="slider-card">
+            <div class="card-header">
+                <span class="label-title">Diabetes Pedigree Function</span>
+                <span class="label-range">Range: 0.08 - 2.42</span>
+            </div>
+            <div class="slider-value-display" id="diab_pred_val">0.50</div>
+            <input type="range" id="diab_pred" name="diab_pred" min="0.08" max="2.42" value="0.50" step="0.01">
+        </div>
+
+        <div class="slider-card">
+            <div class="card-header">
+                <span class="label-title">Age</span>
+                <span class="label-range">Range: 21 - 81 years</span>
+            </div>
+            <div class="slider-value-display" id="age_val">30</div>
+            <input type="range" id="age" name="age" min="21" max="81" value="30" step="1">
+        </div>
+    </form>
+
+    <div class="btn-container">
+        <button class="predict-btn" onclick="predictDiabetes()">Analyze Patient Data</button>
+        <button class="graph-btn" onclick="openGraphModal()">📊 Graph</button>
+    </div>
+
+    <div id="resultBox" class="result-box">
+        <div id="resultIcon" class="result-icon"></div>
+        <div id="resultText" class="result-title"></div>
+        <div class="result-subtitle">Predicted Probability of Diabetes</div>
+        <div class="probability-bar-container">
+            <div id="probBar" class="probability-bar" style="width: 0%; background: var(--primary);"></div>
+        </div>
+        <div id="probabilityText" style="font-size: 2.5em; font-weight: 800; color: var(--text); margin-bottom: 15px;"></div>
+        <div id="riskBadge" class="risk-badge"></div>
+    </div>
+</div>
+
+<!-- GRAPH MODAL -->
+<div id="graphModal" class="modal-overlay">
+    <div class="modal-content">
+        <button class="close-btn" onclick="closeGraphModal()">&times;</button>
+        <h2 style="text-align: center; color: var(--primary); margin-top: 0;">Model Evaluation Analytics</h2>
+        
+        <div class="plots-grid">
+            <div class="plot-card">
+                <h3>Confusion Matrix</h3>
+                <img src="/confusion_matrix" alt="Confusion Matrix">
+            </div>
+            <div class="plot-card">
+                <h3>ROC Curve</h3>
+                <img src="/roc_curve" alt="ROC Curve">
+            </div>
+            <div class="plot-card">
+                <h3>Metrics Comparison</h3>
+                <img src="/comparison_graph" alt="Comparison Graph">
+            </div>
+            <div class="plot-card">
+                <h3>Loss Curve (OOB Error)</h3>
+                <img src="/loss_curve" alt="Loss Curve">
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const sliders = document.querySelectorAll('input[type="range"]');
+    sliders.forEach(slider => {
+        slider.addEventListener('input', () => {
+            document.getElementById(slider.id + '_val').textContent = slider.value;
+        });
+    });
+
+    function openGraphModal() {
+        document.getElementById('graphModal').style.display = 'flex';
+    }
+
+    function closeGraphModal() {
+        document.getElementById('graphModal').style.display = 'none';
+    }
+
+    // Close modal if clicking outside the content box
+    window.onclick = function(event) {
+        const modal = document.getElementById('graphModal');
+        if (event.target == modal) {
+            modal.style.display = 'none';
+        }
+    }
+
+    async function predictDiabetes() {
+        const data = {
+            num_preg: parseFloat(document.getElementById('num_preg').value),
+            glucose_conc: parseFloat(document.getElementById('glucose_conc').value),
+            diastolic_bp: parseFloat(document.getElementById('diastolic_bp').value),
+            thickness: parseFloat(document.getElementById('thickness').value),
+            insulin: parseFloat(document.getElementById('insulin').value),
+            bmi: parseFloat(document.getElementById('bmi').value),
+            diab_pred: parseFloat(document.getElementById('diab_pred').value),
+            age: parseFloat(document.getElementById('age').value)
+        };
+
+        try {
+            const response = await fetch('http://127.0.0.1:8000/predict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await response.json();
+            
+            const resultBox = document.getElementById('resultBox');
+            resultBox.style.display = 'block';
+            
+            document.getElementById('resultIcon').innerText = result.prediction === "Diabetic" ? "⚠️" : "✅";
+            document.getElementById('resultText').innerText = "Prediction: " + result.prediction;
+            document.getElementById('probabilityText').innerText = result.probability.toFixed(2) + "%";
+            
+            const probBar = document.getElementById('probBar');
+            setTimeout(() => {
+                probBar.style.width = result.probability + "%";
+                if (result.risk_level === 'High') probBar.style.background = 'var(--danger)';
+                else if (result.risk_level === 'Moderate') probBar.style.background = 'var(--warning)';
+                else probBar.style.background = 'var(--success)';
+            }, 100);
+
+            const badge = document.getElementById('riskBadge');
+            badge.innerText = result.risk_level + " RISK";
+            badge.className = 'risk-badge'; 
+            if(result.risk_level === 'High') badge.classList.add('risk-high');
+            else if(result.risk_level === 'Moderate') badge.classList.add('risk-moderate');
+            else badge.classList.add('risk-low');
+
+            resultBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+        } catch (error) {
+            alert("Error connecting to the ML backend. Make sure FastAPI is running!");
+            console.error(error);
+        }
+    }
+</script>
+
+</body>
+</html>
